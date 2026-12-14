@@ -1,0 +1,11 @@
+library(mclust)
+x <- read.table("stars5000.dat",header=TRUE); z <- as.matrix(scale(x,apply(x,2,median),apply(x,2,mad))); o<-readRDS("work/noise.rds"); f<-o[["20 12 km"]]
+m<-map(f$z); nn<-which(m==13); print(length(nn)); print(round(f$bic,1)); print(round(f$loglik,1)); print(round(f$parameters$pro,4)); print(f$parameters$Vinv); print(1/f$parameters$Vinv)
+print(round(x[nn,],2)); print(round(f$z[nn,13],2))
+s<-f$parameters; print(round(t(s$mean),2)); print(sapply(1:12,function(k)round(sqrt(diag(s$variance$sigma[,,k])),2)))
+print(sapply(1:12,function(k) signif(det(s$variance$sigma[,,k])^.5,3)))
+t9<-readRDS("work/fit/t_9_gm.rds"); print(table(m,t9$cl)); load("work/gauss.RData"); cat("ari",adjustedRandIndex(m,t9$cl),adjustedRandIndex(m,gm$classification),"\n")
+print(apply(abs(z[nn,]),2,median)); nn2<-prabclus::NNclean(z,20)$z; print(sum(nn2==0)); print(table(nn2==0,m==13)); print(round(aggregate(x,list(m),median),2)); saveRDS(list(m=m),"work/noise_m.rds")
+print(round(quantile(f$z[,13],c(.5,.9,.95,.99,1)),4)); print(sum(f$z[,13]>.1))
+for(k in c(1,2)) print(which.max(abs(z[,1])))
+gc<-Mclust(z,G=12,modelNames="VVV",initialization=list(hcPairs=hcv),verbose=FALSE); print(table(gc$classification)); w<-which.min(tabulate(gc$classification)); print(sum(m[gc$classification==w]==13))

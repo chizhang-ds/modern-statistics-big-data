@@ -20,6 +20,5 @@ Each folder has the written report (`report.pdf`, typeset in LaTeX from `report.
 
 - The datasets and exercise sheets belong to the course and are not included. To rerun a script, place the corresponding data file in the working directory.
 - Main R packages: `cluster`, `fpc`, `mclust`, `dbscan`, `prabclus`, `poLCA`, `fda`, `funFEM`, `robustbase`.
-- The R code for EX07 was not kept; only the report is available.
 
 Chi Zhang
