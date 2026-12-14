@@ -1,0 +1,247 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype,amsmath,amssymb,booktabs,array,graphicx}
+\usepackage{caption,listings,titlesec,needspace,xcolor,float}
+\usepackage[hidelinks]{hyperref}
+\captionsetup{font=small,labelfont=bf,skip=5pt,justification=raggedright,singlelinecheck=false}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt plus 1pt minus 1pt}
+\setlength{\intextsep}{8pt}
+\renewcommand{\arraystretch}{1.18}\pagestyle{plain}\raggedbottom
+\titleformat{\section}{\large\bfseries}{}{0pt}{}
+\titleformat{\subsection}{\normalsize\bfseries}{}{0pt}{}
+\titlespacing*{\section}{0pt}{11pt}{6pt}\titlespacing*{\subsection}{0pt}{8pt}{4pt}
+\widowpenalty=10000\clubpenalty=10000\emergencystretch=2em
+\lstset{language=R,basicstyle=\ttfamily\footnotesize,breaklines=true,columns=fullflexible,keepspaces=true,showstringspaces=false,aboveskip=6pt,belowskip=6pt}
+\newcommand{\ind}{\mathbf{1}}
+\begin{document}
+\begin{center}{\Large\bfseries Modern Statistics and Big Data Analysis}\par\medskip
+Exercises 3\par Chi Zhang \quad Student ID: 0001236775\end{center}
+
+\section*{1(a). Gower dissimilarities by hand}
+I use the fifth variable as the continuous variable and give each variable weight one. Using the formula on slides 140--141,
+\[
+ d_G(x_i,x_j)=\frac{\sum_{l=1}^5 (w_l/s_l)\delta_{ijl}d_l(x_{il},x_{jl})}{\sum_{l=1}^5\delta_{ijl}w_l},\qquad w_l=1.
+\]
+For colour, the contribution is 0 for a match and 1 otherwise. Variables 2--4 are treated separately as asymmetric binary variables. A pair $(1,1)$ contributes 0, a pair $(1,0)$ or $(0,1)$ contributes 1, and a pair $(0,0)$ is excluded by setting $\delta_{ijl}=0$. A missing value also excludes that variable for the pair.
+
+The observed range of variable 5 is $s_5=21-12=9$, so its contribution is $|x_{i5}-x_{j5}|/9$. The other retained contributions have scale 1. Variable 4 never enters: its observed values are all 0, so every pair is either a joint absence or involves a missing value.
+
+The table gives the normalised contributions $d_l/s_l$ for retained variables. A dash marks an excluded variable: it contributes neither to the sum nor to the denominator. A retained contribution of 0 still counts in the denominator.
+\begin{center}
+\begin{tabular}{@{}cccccccc@{}}\toprule
+Pair & Colour & Var.\ 2 & Var.\ 3 & Var.\ 4 & Var.\ 5 & Denominator & $d_G$\\\midrule
+$(1,2)$ &1&1&1&--&--&3&$1$\\
+$(1,3)$ &1&0&1&--&$5/9$&4&$23/36$\\
+$(1,4)$ &1&0&1&--&1&4&$3/4$\\
+$(2,3)$ &0&1&--&--&--&2&$1/2$\\
+$(2,4)$ &1&1&--&--&--&2&$1$\\
+$(3,4)$ &1&0&--&--&$4/9$&3&$13/27$\\\bottomrule
+\end{tabular}
+\end{center}
+For example, $d_G(x_1,x_3)=(1+0+1+5/9)/4=23/36$ and
+$d_G(x_3,x_4)=(1+0+4/9)/3=13/27$. The complete matrix is
+\[
+D_G=\begin{pmatrix}
+0&1&23/36&3/4\\
+1&0&1/2&1\\
+23/36&1/2&0&13/27\\
+3/4&1&13/27&0
+\end{pmatrix}.
+\]
+\subsection*{1(b). Check with \texttt{daisy}}
+\begin{lstlisting}
+library(cluster)
+x <- data.frame(colour=factor(c("blue","red","red","green")),
+  b2=c(1,0,1,1), b3=c(1,0,0,0), b4=c(0,NA,NA,0),
+  v5=c(12,NA,17,21))
+as.matrix(daisy(x, metric="gower", type=list(asymm=2:4)))
+\end{lstlisting}
+The six upper-triangular values are $1$, $0.6388889$, $0.7500000$, $0.5000000$, $1$ and $0.4814815$, in row order. They agree with the manual calculation. R warns that one binary variable does not have two different observed levels; this is variable 4, which is excluded for every pair as explained above.
+
+\newpage
+\section*{2(a). Simple matching is a distance}
+For $p\geq1$, the definition on slide 129 is
+\[
+d_{SM}(x_1,x_2)=\frac1p\sum_{j=1}^p\ind(x_{1j}\ne x_{2j}).
+\]
+Each term is non-negative, and exchanging $x_1$ and $x_2$ leaves the sum unchanged. Also, the sum is zero if and only if $x_{1j}=x_{2j}$ for every $j$, that is, $x_1=x_2$.
+
+Now take a third observation $x_3$. If $x_{1j}\ne x_{3j}$, then $x_{2j}$ cannot equal both of them. At least one of $x_{1j}\ne x_{2j}$ and $x_{2j}\ne x_{3j}$ must hold. This gives, for every coordinate,
+\[
+\ind(x_{1j}\ne x_{3j})\leq\ind(x_{1j}\ne x_{2j})+\ind(x_{2j}\ne x_{3j}).
+\]
+Summing these inequalities and dividing by $p$, we obtain
+\[
+d_{SM}(x_1,x_3)\leq d_{SM}(x_1,x_2)+d_{SM}(x_2,x_3).
+\]
+So simple matching is a distance.
+
+\section*{2(b). Affine invariance of Mahalanobis distance}
+Let $y_i=Ax_i+b$, where $A$ is invertible. Write $S=S(X)$ and assume that $S$ is positive definite and affine equivariant, as on slide 122. Then
+\[
+S(Y)=ASA^T,\qquad y_i-y_j=A(x_i-x_j),\qquad
+(ASA^T)^{-1}=(A^T)^{-1}S^{-1}A^{-1}.
+\]
+Putting $h=x_i-x_j$, we get
+\begin{align*}
+d_M(y_i,y_j;S(Y))^2
+ &= (Ah)^T(ASA^T)^{-1}(Ah)\\
+ &=h^TA^T(A^T)^{-1}S^{-1}A^{-1}Ah\\
+ &=h^TS^{-1}h\\
+ &=d_M(x_i,x_j;S(X))^2.
+\end{align*}
+Both distances are non-negative, so taking square roots gives the same distance before and after transformation. This holds for every pair, hence $M^*(AX+b)=M^*(X)$.
+
+For the sample covariance, the assumption holds because $y_i-\bar y=A(x_i-\bar x)$, and therefore
+\[
+S(Y)=\frac{1}{n-1}\sum_i A(x_i-\bar x)(x_i-\bar x)^TA^T=AS(X)A^T.
+\]
+
+\section*{2(c). Jaccard as a Gower coefficient}
+Let $a$ count coordinates with $(x_{1l},x_{2l})=(1,1)$, let $b$ count $(1,0)$, and let $c$ count $(0,1)$. The remaining coordinates are joint zeroes. If $a+b+c>0$, the definition on slide 130 gives
+\[
+d_J(x_1,x_2)=1-\frac{a}{a+b+c}=\frac{b+c}{a+b+c}.
+\]
+For Gower, use $w_l=1$ and the single-variable Jaccard distance, with binary scale 1. Following slide 141, set $\delta_{12l}=0$ for a joint zero and 1 otherwise. Exactly $a+b+c$ variables are retained. Of these, $a$ are matches with contribution 0, while $b+c$ are mismatches with contribution 1. Hence
+\[
+d_G(x_1,x_2)=\frac{0\cdot a+1\cdot(b+c)}{a+b+c}
+=\frac{b+c}{a+b+c}=d_J(x_1,x_2).
+\]
+If $a+b+c=0$, both observations are all zeroes and both coefficients are undefined under the slides' convention.
+
+\newpage
+\section*{2(d). Counterexamples to the triangle inequality}
+\subsection*{Correlation dissimilarity}
+Using the first version on slide 136,
+\[
+d_C(x_{.i},x_{.j})=\tfrac12\bigl(1-r(x_{.i},x_{.j})\bigr).
+\]
+Take the three profiles
+\[
+x_{.1}=(1,-1,0)^T,\qquad x_{.2}=(1,0,-1)^T,\qquad x_{.3}=(0,1,-1)^T.
+\]
+Each profile has mean zero and squared norm 2. The dot products are
+$x_{.1}^Tx_{.2}=1$, $x_{.2}^Tx_{.3}=1$ and $x_{.1}^Tx_{.3}=-1$. Hence
+\[
+r_{12}=r_{23}=\tfrac12,\qquad r_{13}=-\tfrac12.
+\]
+This gives
+\[
+d_C(x_{.1},x_{.3})=\tfrac34>\tfrac14+\tfrac14
+=d_C(x_{.1},x_{.2})+d_C(x_{.2},x_{.3}).
+\]
+This violates the triangle inequality.
+
+\subsection*{Gower coefficient}
+Take two categorical variables, with simple matching for each, equal weights and unit scales:
+\[
+x_1=(a,a),\qquad x_2=(a,\mathrm{NA}),\qquad x_3=(a,b),\quad a\ne b.
+\]
+For $(x_1,x_2)$ and $(x_2,x_3)$ only the first variable is retained, and it matches. For $(x_1,x_3)$ both variables are retained and the second one differs. Thus
+\[
+d_G(x_1,x_2)=0,\qquad d_G(x_2,x_3)=0,\qquad
+ d_G(x_1,x_3)=\frac{0+1}{2}=\frac12.
+\]
+Here $d_G(x_1,x_3)>d_G(x_1,x_2)+d_G(x_2,x_3)$. The second variable separates $x_1$ and $x_3$, but is missing in both comparisons involving $x_2$.
+
+\section*{3(a). Political preferences}
+I would use simple matching. Two people who both choose the current policy agree on that question, just as two people who both choose the proposed change do. Both kinds of agreement should count.
+
+Jaccard would discard joint zeroes and could make two respondents who agree on many current policies seem dissimilar just because they support different changes. Changing which option is labelled 0 should not change who agrees with whom. Simple matching preserves this; Jaccard generally does not.
+
+\section*{3(b). Avalanche danger}
+I would use Manhattan distance on scaled data. For example, set $z_{il}=(x_{il}-\bar x_l)/s_l$, with $s_l$ the sample standard deviation, and use $\sum_l|z_{il}-z_{jl}|$. Scaling prevents the franc-valued variables from dominating because of their units. Compared with Euclidean distance, Manhattan distance gives less relative weight to a single large coordinate difference. Standard deviation scaling can still be affected by extreme values.
+
+I prefer this to Mahalanobis distance because areas with more avalanches may also have greater coverage and more casualties. Downweighting this common pattern could hide differences in danger. Scaled Euclidean distance would also be reasonable if large differences on one variable should have more influence.
+
+Counts and amounts of money are often right-skewed and can contain extreme values. I would inspect their distributions and consider $\log(1+x)$ before scaling, or a robust scale such as the IQR if it is non-zero.
+
+\newpage
+\section*{4(a). Election data: Gower dissimilarity and MDS}
+The \texttt{poLCA::election} help page describes 1,785 respondents and 17 variables. I use all observations and all variables, with equal weights. I assign the variable types as follows.
+\begin{center}\small
+\begin{tabular}{@{}p{3.2cm}p{4.2cm}p{8.1cm}@{}}\toprule
+Variables & R type & Normalised contribution\\\midrule
+First 12 evaluations & Ordered factors, levels 1--4 & Absolute difference between category ranks divided by 3\\
+\texttt{AGE} & Numeric & Absolute age difference divided by $97-18=79$\\
+\texttt{VOTE3}, \texttt{EDUC}, \texttt{PARTY} & Unordered factors & Simple matching: 0 if equal, 1 if different\\
+\texttt{GENDER} & Unordered factor & Symmetric binary matching; neither category is an absence\\\bottomrule
+\end{tabular}\end{center}
+The four evaluation categories run from ``Extremely well'' to ``Not well at all''. I treat education and party as nominal, as allowed by the question.
+
+Missing values are excluded pair by pair. I keep all 1,785 respondents; 880 have complete answers on all 17 variables. Age ranges from 18 to 97 years. Since gender has no missing values, every pair has at least one available comparison. I computed the Gower dissimilarities with \texttt{daisy} and used classical MDS for the two-dimensional plot.
+\begin{figure}[H]\centering
+\includegraphics[width=.85\textwidth]{../work/figures/election_mds.pdf}
+\caption{MDS of the election data. The right panel enlarges the central region of the same coordinates. Both axes use the same scale within each panel.}
+\end{figure}
+The main cloud forms two horizontal bands. Comparing the coordinates with \texttt{GENDER} shows that the upper band is mainly male and the lower band is female. Within each band the points overlap, with no clear gaps between groups. Respondent 1714 lies well above the others and has only two recorded variables, \texttt{KNOWB} and \texttt{GENDER}.
+
+I use the plot to view the data and the original Gower dissimilarities to fit and assess the clusters.
+\begin{lstlisting}
+library(cluster)
+data(election, package="poLCA")
+e <- election
+for (j in 1:12) e[[j]] <- ordered(e[[j]], levels=levels(e[[j]]))
+for (j in c("VOTE3", "EDUC", "GENDER", "PARTY"))
+  e[[j]] <- factor(e[[j]])
+d <- daisy(e, metric="gower")
+y <- cmdscale(d, k=2)
+plot(y, asp=1, pch=16, cex=.4, xlab="MDS 1", ylab="MDS 2")
+\end{lstlisting}
+
+\newpage
+\section*{4(b). PAM clustering and assessment}
+I used PAM with $K=3$, as suggested in the question. PAM chooses observed respondents as medoids and assigns observations using their dissimilarities. The fit uses the Gower dissimilarities from part (a).
+\begin{center}
+\begin{tabular}{@{}lrrr@{}}\toprule
+ & C1 & C2 & C3\\\midrule
+Size &999&397&389\\
+Medoid row &1775&157&1714\\
+Mean silhouette width &0.084&0.064&0.076\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{figure}[H]\centering
+\includegraphics[width=.80\textwidth]{../work/figures/election_clusters.pdf}
+\caption{PAM clusters on the MDS plot: C1 purple circles, C2 pink triangles, C3 teal squares. Crosses mark medoids. The right panel shows the central region.}
+\end{figure}
+C1 overlaps both other groups. C2 lies mainly lower and towards the left, while much of C3 is in the upper band. The mean silhouette width is only $0.078$, with $22.5\%$ negative widths, so I do not find the three groups well separated.
+
+Two medoids have many missing answers: respondent 1714 has only two observed variables and respondent 157 has five. They may be close to other respondents just because very few answers are compared. All 389 members of C3 are male, which also suggests that the grouping reflects gender as well as political opinions.
+
+I repeated PAM with $K=3$ on the 880 complete cases, recomputing Gower with the same variable types and weights. The cluster sizes were 378, 176 and 326. The mean silhouette increased to $0.141$, and the fraction of negative widths fell to $14.7\%$. The complete-case fit has a higher silhouette, but it is still low. It leaves out about half the survey, so I would not assume it represents all respondents.
+\begin{lstlisting}
+fit <- pam(d, k=3, diss=TRUE)
+plot(y, asp=1, col=c("purple","deeppink","darkcyan")[fit$clustering],
+     pch=c(16,17,15)[fit$clustering], cex=.4)
+mean(silhouette(fit$clustering, d)[,3])
+dcc <- daisy(e[complete.cases(e), ], metric="gower")
+fcc <- pam(dcc, k=3, diss=TRUE)
+mean(silhouette(fcc$clustering, dcc)[,3])
+\end{lstlisting}
+\small\textbf{AI use.} ChatGPT helped with the R code and interpretation in 4(b). The request was to choose a clustering method suitable for Gower dissimilarities, use $K=3$, and show the clusters on the MDS plot with different colours and symbols. It also asked for an assessment of cluster separation and a comparison with the complete-case results to examine the effect of missing values.\normalsize
+
+\newpage
+\section*{X. Optional comparison on Old Faithful}
+I used all 272 observations in \texttt{faithful}. PCA and Manhattan distance use the raw variables; Mahalanobis distance uses their sample covariance matrix. Both MDS plots have two dimensions.
+\begin{figure}[H]\centering
+\includegraphics[width=\textwidth]{../work/figures/faithful_compact.pdf}
+\caption{Old Faithful under PCA, Manhattan MDS and Mahalanobis MDS. Each panel uses equal axis scaling.}
+\end{figure}
+PCA and Manhattan MDS both give a long, narrow configuration, with a gap between the two main groups. Waiting time has a much larger numerical spread than eruption duration and dominates these raw-data comparisons. PC1 accounts for about $99.9\%$ of the variance.
+
+Mahalanobis MDS spreads the observations more evenly in two directions. The variables have correlation about $0.90$; using their covariance reduces the weight of the direction in which they vary together. The two broad groups remain visible.
+\begin{lstlisting}
+f <- faithful
+pc <- prcomp(f)
+yL1 <- cmdscale(dist(f, method="manhattan"), k=2)
+M <- sapply(seq_len(nrow(f)), function(i)
+  sqrt(pmax(0, mahalanobis(f, as.numeric(f[i, ]), cov(f)))))
+yM <- cmdscale(as.dist(M), k=2)
+par(mfrow=c(1,3))
+plot(pc$x, asp=1, pch=16, cex=.4, main="PCA")
+plot(yL1, asp=1, pch=16, cex=.4, main="Manhattan MDS")
+plot(yM, asp=1, pch=16, cex=.4, main="Mahalanobis MDS")
+\end{lstlisting}
+I take square roots because R's \texttt{mahalanobis} function returns squared distances.
+\end{document}

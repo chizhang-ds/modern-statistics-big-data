@@ -1,0 +1,160 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,booktabs,graphicx,array}
+\usepackage{listings,xcolor,caption}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\captionsetup{font=small,labelfont=bf}
+\lstset{language=R,basicstyle=\ttfamily\footnotesize,breaklines=true,
+ columns=fullflexible,keepspaces=true,showstringspaces=false,
+ aboveskip=5pt,belowskip=5pt}
+\newcommand{\question}[1]{\par\vspace{6pt}\textbf{#1}\par}
+\newcommand{\fig}[3]{\begin{center}\includegraphics[width=#2\linewidth]{output/figures/#1}\captionof{figure}{#3}\end{center}}
+\begin{document}
+\begin{center}
+{\large Modern Statistics and Big Data Analysis}\\[5pt]
+Exercises 4\\[4pt]
+Chi Zhang\quad Student ID: 0001236775
+\end{center}
+\question{1(a). Genetic distances and MDS}
+I used all 236 bees and the 13 loci. After the preprocessing given in the question, I computed a two-dimensional classical MDS from the genetic-distance matrix.
+The distance measures the proportion of alleles that two bees do not share, averaged over their available loci. There are 155 missing individual--locus entries. For each pair of bees, the package leaves out loci with missing values. This gives a finite distance for every pair.
+
+\fig{mds_plain.pdf}{.76}{Classical MDS of the shared-allele distances. Both axes have the same scale; coincident points can overlap.}
+
+Three broad groups are visible in the plot. The bottom-left group is quite compact, while the upper-left group is more spread out. The largest group is on the right. I would not choose the number of clusters from this plot alone, since some differences between bees may be lost in two dimensions.
+
+I tried single, complete and average linkage, and PAM, on the original genetic distances. For each method, I compared $K=2,\ldots,20$ using the average silhouette width (ASW). A higher ASW means that bees tend to be closer to their own cluster than to another cluster. The table gives the value of $K$ with the highest ASW for each method.
+\begin{center}
+\begin{tabular}{lrrrr}
+\toprule
+Method & Chosen $K$ & ASW & Negative widths & Smallest cluster\\
+\midrule
+Single linkage & 6 & 0.406 & 3/236 & 2\\
+Complete linkage & 12 & 0.472 & 1/236 & 2\\
+Average linkage & 10 & 0.486 & 1/236 & 2\\
+PAM & 10 & 0.468 & 4/236 & 3\\
+\bottomrule
+\end{tabular}
+\end{center}
+I chose average linkage with $K=10$. It uses the mean of all pairwise genetic distances between two groups, which suits the aim of finding genetically similar groups separated from others. Single linkage joins 143 bees into one cluster, including two groups of 63 that average linkage separates; this suggests chaining. Average linkage also has the highest ASW, although its lead over complete linkage and PAM is small.
+
+\newpage
+\question{1(a), continued. Final clustering and choice of $K$}
+\fig{mds_average.pdf}{.81}{Average linkage with $K=10$, displayed on the same MDS coordinates. The numbers in the legend are cluster sizes. Clustering uses the original distances, not the plotted coordinates.}
+
+The ten cluster sizes are $35,23,18,4,2,11,13,63,4,63$. C1, C2 and C8 look quite compact. C7 and C10 overlap in the plot, although they were separated using the full genetic distances. This is one reason to be careful when judging the clustering from only two MDS coordinates.
+
+\fig{asw.pdf}{.82}{ASW on the original genetic distances for all four methods and $K=2,\ldots,20$.}
+
+For average linkage, ASW fluctuates: it is 0.415 at $K=4$, 0.405 at $K=6$, 0.423 at $K=7$, and about 0.39 at $K=8,9$. It reaches its maximum of 0.486 at $K=10$, then falls to 0.481 and 0.480 at $K=11,12$. I therefore kept ten clusters. Only one bee has a negative silhouette width. However, C3 and C10 have mean widths of only 0.169 and 0.289, so their separation is less convincing.
+
+I would not conclude from this analysis that there are exactly ten species. Some groups contain only two or four bees, and some distances are based on fewer loci because of missing values. I would want biological information before deciding whether these small groups are separate species.
+
+The first two MDS eigenvalues make up 41.1\% of the sum of positive eigenvalues. There are also negative eigenvalues, making up 13.6\% of the sum of absolute eigenvalues. The distances therefore cannot be represented exactly by Euclidean coordinates. I used the MDS for the plots, but calculated all the ASW values above from the original distances.
+
+\newpage
+\question{1(b). $k$-means on the MDS coordinates}
+I then applied $k$-means to the two MDS coordinates from part (a), keeping their original scales. I tried $K=2,\ldots,20$, with 100 random starts and at most 100 iterations for each fit (seed 20261105). To choose $K$, I used ASW based on Euclidean distances between the MDS points.
+
+The highest ASW is 0.762 at $K=3$, compared with 0.616 at $K=2$ and 0.623 at $K=4$. I chose three clusters, with 53, 38 and 145 bees. I also checked the gap statistic using squared distances and 100 simulated reference datasets from a PCA-aligned box (same seed). The one-standard-error rule selected $K=7$. The two criteria therefore disagree; I kept $K=3$ because it gives the strongest separation according to ASW.
+\fig{mds_kmeans.pdf}{.72}{The three $k$-means clusters fitted to the two-dimensional MDS points.}
+
+An advantage of $k$-means is that a bee can move to another cluster during fitting. In hierarchical clustering, an early merge cannot be undone. MDS also gives coordinates on which ordinary $k$-means can be used, and leaving out some dimensions may remove noise. Here it gives three groups that are easy to see in the plot.
+
+The main disadvantage is that the clustering now depends on how well MDS represents the distances. Two dimensions may bring genetically different bees close together or make groups look more separated. Also, $k$-means favours compact groups around means and can depend on the starting values. Average linkage avoids the MDS approximation by using the genetic distances directly.
+
+For this task, I prefer the average-linkage result. Across all the two-dimensional $k$-means fits with $K=2,\ldots,20$, the highest ASW on genetic distances is 0.390, at $K=3$. At the same $K=3$, average linkage gives 0.381; at $K=10$, it gives 0.486 versus 0.345 for $k$-means. So average linkage is not better at every $K$, but its selected partition separates the genetic groups better by this measure. The MDS-space ASW of 0.762 uses different distances and is not directly comparable. The selected partitions have ARI 0.424; the large $k$-means cluster contains all of C7--C10 from part (a).
+
+I think $p>2$ would be useful for clustering these data. I repeated the search with five and ten MDS dimensions, again using 100 starts (seed 20261106). In each case, I chose $K$ using ASW in that MDS space.
+\begin{center}
+\begin{tabular}{rrrrr}
+\toprule
+$p$ & Positive eigenvalue share & Selected $K$ & MDS-space ASW & Genetic-distance ASW\\
+\midrule
+2 & 41.1\% & 3 & 0.762 & 0.390\\
+5 & 63.8\% & 7 & 0.680 & 0.463\\
+10 & 75.1\% & 10 & 0.578 & 0.473\\
+\bottomrule
+\end{tabular}
+\end{center}
+With more dimensions, ASW on the genetic distances increases to 0.463 and 0.473. This is better than the two-dimensional result, although still below average linkage. I would therefore use more dimensions for fitting and two for showing the result. The percentages in the table refer only to positive eigenvalues. Even with more dimensions, the negative eigenvalues prevent an exact representation, and some extra dimensions may mainly add noise.
+
+\newpage
+\question{2(a). Rand index and adjusted Rand index}
+There are $\binom{6}{2}=15$ unordered pairs. The contingency table of the two partitions is
+\begin{center}
+\begin{tabular}{c|rrrr|r}
+ & $\{x_1\}$ & $\{x_2,x_3\}$ & $\{x_4\}$ & $\{x_5,x_6\}$ & Total\\
+\hline
+$\{x_1,x_2,x_3\}$ & 1&2&0&0&3\\
+$\{x_4,x_5,x_6\}$ & 0&0&1&2&3\\
+\hline
+Total &1&2&1&2&6
+\end{tabular}
+\end{center}
+Two pairs, $(x_2,x_3)$ and $(x_5,x_6)$, are together in both partitions. The $3\times3=9$ pairs between the two clusters of $\mathcal C_1$ are separated in both partitions. The remaining four pairs are together only in $\mathcal C_1$. Therefore
+\[
+R(\mathcal C_1,\mathcal C_2)=\frac{2+9}{15}=\frac{11}{15}\simeq0.7333.
+\]
+For the ARI, let $n_{ij}$ be the table entries and $a_i,b_j$ its row and column totals. Then
+\[
+\sum_{ij}\binom{n_{ij}}{2}=2,\qquad
+\sum_i\binom{a_i}{2}=6,\qquad
+\sum_j\binom{b_j}{2}=2.
+\]
+Putting these counts into the ARI formula, I get
+\[
+\operatorname{ARI}(\mathcal C_1,\mathcal C_2)
+=\frac{2-(6\cdot2)/15}{\tfrac12(6+2)-(6\cdot2)/15}
+=\frac{2-0.8}{4-0.8}=\frac38=0.375.
+\]
+
+\question{2(b). A less similar partition with two clusters}
+One possible choice is
+\[
+\mathcal C_3=\big\{\{x_1,x_2,x_4\},\{x_3,x_5,x_6\}\big\}.
+\]
+The contingency table against $\mathcal C_1$ is $\left(\begin{smallmatrix}2&1\\1&2\end{smallmatrix}\right)$. There are two pairs together in both partitions. Each partition has six within-cluster pairs, so the number separated in both is $15-(6+6-2)=5$. Hence
+\[
+R(\mathcal C_1,\mathcal C_3)=\frac{2+5}{15}=\frac7{15}
+<\frac{11}{15}=R(\mathcal C_1,\mathcal C_2).
+\]
+Thus $\mathcal C_3$ has the required two clusters, but its Rand index with $\mathcal C_1$ is smaller.
+
+\question{3. Within-cluster sums of squares and pairwise distances}
+For a fixed cluster $C_k$, the deviations from its mean sum to zero:
+\[
+\sum_{x_i\in C_k}(x_i-\widehat m_k)
+=\sum_{x_i\in C_k}x_i-n_k\widehat m_k=0.
+\]
+Now write $x_i-x_j=(x_i-\widehat m_k)-(x_j-\widehat m_k)$ and expand the square. Summing over both indices gives
+\begin{align*}
+\sum_{x_i,x_j\in C_k}\|x_i-x_j\|^2
+&=n_k\sum_{x_i\in C_k}\|x_i-\widehat m_k\|^2
+ +n_k\sum_{x_j\in C_k}\|x_j-\widehat m_k\|^2\\
+&\quad-2\left(\sum_{x_i\in C_k}(x_i-\widehat m_k)\right)^T
+\left(\sum_{x_j\in C_k}(x_j-\widehat m_k)\right)\\
+&=2n_k\sum_{x_i\in C_k}\|x_i-\widehat m_k\|^2.
+\end{align*}
+Each squared term appears $n_k$ times, and the cross term is zero by the first equality. Dividing by $2n_k$ and adding over the nonempty clusters therefore gives
+\[
+S(\mathcal C,\widehat m_1,\ldots,\widehat m_K)
+=\sum_{k=1}^K\sum_{x_i\in C_k}\|x_i-\widehat m_k\|^2
+=\sum_{k=1}^K\frac{1}{2n_k}\sum_{x_i,x_j\in C_k}d_{L_2}^2(x_i,x_j).
+\]
+Here both $(i,j)$ and $(j,i)$ are included, as in the question; terms with $i=j$ contribute zero.
+
+\newpage
+\question{4(a). Best distance for complete linkage}
+I would choose $L_1$ distance with range standardisation, dividing each variable by its maximum minus its minimum. In Figures 2--6 of the paper, the horizontal axis gives the standardisation and each line represents a distance; the vertical axis gives mean ARI over 100 simulations. Higher is better. For complete linkage, $L_1$ with range works well overall, although $L_2$ with range is slightly better in Figure 3 and $L_1$ with boxplot transformation is better in Figure 6. Boxplot transformation does poorly in Figure 3's high-noise setting.
+
+\question{4(b). Boxplot transformation}
+The transformation centres each variable at its median and scales its two sides separately, putting the quartiles at $-0.5$ and $0.5$. On a side with outliers, values beyond the quartile are compressed smoothly, mapping the extreme to $-2$ or $2$. This limits extreme values' influence while preserving order.
+
+\question{4(c). Complete linkage versus PAM}
+Complete linkage often performs better with $L_1$ and suitable standardisation, but is more sensitive to standardisation. In Figure 6 of the paper, its $L_1$ ARI varies from about 0.1 to 0.9, whereas PAM varies from about 0.3 to 0.6. PAM also handles $L_3$ and $L_4$ better: medoids can avoid extremes, while complete linkage depends on maximum distances. Neither method always wins.
+
+\end{document}

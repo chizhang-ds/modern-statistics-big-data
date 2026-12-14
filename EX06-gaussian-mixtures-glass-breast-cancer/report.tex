@@ -1,0 +1,120 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{titlesec}
+\titleformat{\section}{\large\bfseries}{}{0pt}{}
+\titlespacing*{\section}{0pt}{18pt}{4pt}
+\usepackage{graphicx,booktabs,amsmath,array}
+\usepackage[font=small,labelfont=normalfont]{caption}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4.5pt}
+\linespread{1}
+\setlength{\textfloatsep}{10pt}
+\newcommand{\fig}[3]{\begin{center}\includegraphics[width=#2\linewidth]{#1}\captionof{figure}{#3}\end{center}}
+\begin{document}
+\begin{center}
+{\Large\bfseries Modern Statistics and Big Data Analysis}\\[12pt]
+Exercises 6\\[10pt]
+Chi Zhang\quad Student ID: 0001236775
+\end{center}
+\vspace{-5pt}
+\section*{1. Clustering the glass splinters}
+I used all 214 splinters and the nine variables in \texttt{glass.dat}. There are no missing values. Rows 39 and 40 have identical measurements; I kept both since they may be different splinters. I standardised each variable using its mean and sample standard deviation. This is especially important for RI, whose numerical variation is much smaller than that of the chemical measurements.
+
+\textbf{Comparing the methods.} I fitted Gaussian mixtures with $K=1,\ldots,9$ and the 14 covariance structures in \texttt{mclust}. Among the successfully fitted models, BIC selected VEV with five components (BIC $=-1322.8$). This model has variable component volumes, equal shape and variable orientation. Assigning each observation to its most likely component gave sizes 36, 76, 45, 37 and 20.
+
+I also tried PAM and Ward clustering, using Euclidean distance on the standardised data. For Ward I used \texttt{ward.D2}. I compared average silhouette widths (ASWs) for $K=2,\ldots,10$.
+\begin{center}
+\begin{tabular}{lrrrrr}
+\toprule
+ & $K=2$ & $K=3$ & $K=4$ & $K=5$ & $K=6$\\
+\midrule
+PAM & .411 & .250 & .283 & .302 & .328\\
+Ward & .450 & .452 & .452 & .259 & .282\\
+\bottomrule
+\end{tabular}
+\end{center}
+Neither method improved on its best ASW at $K=7,\ldots,10$. PAM selected two groups of sizes 183 and 31. Ward's highest ASW was at $K=4$, giving groups of sizes 175, 10, 27 and 2, although its result for $K=3$ was almost identical. The Gaussian-mixture partition had a lower ASW of 0.197.
+\fig{glass_comparison.pdf}{.94}{Ward and the Gaussian mixture in the same PCA projection of the standardised data. Both clusterings use all nine variables. Cluster numbers are separate for the two methods.}
+The first two PCs explain 50.7\% of the variation. Ward separates a large central group and a few smaller groups, whereas the mixture divides the central region more finely. The two partitions agree rather little: their ARI is 0.173. Ward gives more separated groups in Euclidean distance, while the mixture allows elongated groups that need not score as well by this measure.
+
+\textbf{My choice.} I prefer Ward with four groups as a first chemical description. However, 175 of the 214 observations remain in one group. Part of the high ASW comes from separating a few unusual observations, especially the close pair in group 4. Thus this is a coarse grouping, and I do not think it settles how many glass types are present. There may still be useful structure inside the main group.
+
+\newpage
+\textbf{Interpreting the Ward groups.} The following table gives medians in the original units. I keep more decimal places for RI because its differences are small.
+\begin{center}
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{crrrrrrrrrr}
+\toprule
+Group & $n$ & RI & Na & Mg & Al & Si & K & Ca & Ba & Fe\\
+\midrule
+1 &175&1.51778&13.21&3.53&1.32&72.75&.57&8.58&0&0\\
+2 &10 &1.52639&13.01&0&1.18&72.21&.16&13.37&0&0\\
+3 &27 &1.51640&14.56&0&2.22&73.11&0&8.61&1.19&0\\
+4 &2  &1.51319&13.01&0&3.03&70.59&6.21&6.95&0&0\\
+\bottomrule
+\end{tabular}
+\end{center}
+Group 1 is generally magnesium-rich, with moderate calcium and little barium. It contains most observations and is likely to be the most heterogeneous group. Group 2 is calcium-rich and has the highest median RI. This agrees with the overall positive correlation between Ca and RI, which is 0.810. Its average silhouette is only 0.185, so its boundary with the other groups is less clear.
+
+Group 3 is mostly magnesium-free and has higher sodium, aluminium and barium. Barium is positive in 26 of its 27 observations, compared with 11 of 175 in group 1. Group 4 consists of two very similar, potassium-rich observations: both have K $=6.21$. They also have relatively high aluminium and low calcium and RI. I would treat this pair as unusual samples worth checking, rather than confidently calling it a separate glass type.
+\fig{glass_profiles.pdf}{.94}{Original-variable plots for the chosen Ward solution. The two high-potassium observations nearly overlap.}
+PAM's two groups give a simpler summary, but combine the high-calcium and high-potassium observations with the main group. I find these chemical differences worth showing separately. The mixture suggests another possible distinction: its component 2 contains 76 observations with both Ba and Fe equal to zero, while 43 of 45 observations in component 3 have positive Fe. This split within Ward's main group could be meaningful, particularly if the presence of iron reflects different manufacturing processes. I would want more information about measurement precision and glass production before choosing between these interpretations.
+
+\textbf{Is a Gaussian mixture suitable here?} Its flexibility is useful, but several features of these data are awkward for Gaussian components. Mg, K, Ba and Fe have 42, 30, 176 and 144 exact zeros, respectively. The concentrations are nonnegative and some are strongly skewed. Also, the eight chemical percentages sum to between 99.02 and 100.10, which creates a near-compositional constraint. Together with the correlations, this can make covariance matrices nearly singular; the fitted mixture has a very small covariance eigenvalue on the standardised scale.
+
+The mixture may therefore use extra components to fit zero patterns and skewness, as well as actual types. Its low average assignment uncertainty (about 0.004) does not remove these concerns. Ward avoids the Gaussian assumption, but its answer still depends on standardisation and gives correlated variables repeated weight. Overall, I would report four exploratory chemical groups, with three groups as a reasonable coarser alternative. I cannot identify them as windows, bowls or headlamps from these measurements alone.
+
+\newpage
+\section*{2. Clustering the breast cancer data}
+I used columns 3--12 of \texttt{wdbc.data}, as requested: ten features for 569 patients, with no missing values. The diagnosis has 357 benign and 212 malignant cases. I kept the diagnosis and patient identifier outside the clustering input and used the diagnosis to compare the resulting partitions by ARI.
+
+\textbf{Methods and results.} I tried k-means, PAM, Ward, complete, average and single linkage, and Gaussian mixtures, with $K=2,\ldots,6$. I compared original features, standardised features, square roots, and standardised square roots. I also tried fourth-root and three-quarter-power transformations for k-means and PAM. For Gaussian mixtures, I additionally tried $\log(x+0.01)$ followed by standardisation. The constant allows the transformation to include zero measurements. Standardisation was always applied after the transformation.
+
+For k-means I used 100 starts and retained the solution with the smallest within-cluster sum of squares. For the mixtures I compared the 14 covariance structures in \texttt{mclust} and used maximum-posterior assignments. Here the selection criterion is ARI, rather than BIC, because the question asks for agreement with the two diagnoses.
+\begin{center}
+\small
+\begin{tabular}{llrr}
+\toprule
+Method & Preprocessing & $K$ & ARI\\
+\midrule
+\textbf{Gaussian mixture, VII} & \textbf{Log, standardised} &\textbf{2}&\textbf{.761}\\
+Gaussian mixture, VVI & Log, standardised &2&.761\\
+k-means & Square root, standardised &2&.755\\
+PAM & Fourth root, standardised &2&.743\\
+PAM & Square root, standardised &2&.742\\
+Gaussian mixture, EII & Square root, standardised &2&.742\\
+Gaussian mixture, EVI & Square root, standardised &2&.730\\
+PAM & Standardised &2&.724\\
+Complete linkage & Square root, standardised &3&.718\\
+k-means & Standardised &2&.646\\
+k-means & Original values &2&.446\\
+Ward & Square root, standardised &2&.391\\
+\bottomrule
+\end{tabular}
+\end{center}
+The best solution I found was the VII Gaussian mixture with $K=2$ on the log-transformed, standardised features. VII has spherical components with different volumes. VVI, which allows diagonal covariance matrices with different volumes and shapes, was just behind it before rounding. The improvement over square-root k-means is small. Since I chose the settings using the given diagnoses, these ARIs describe agreement on this dataset, rather than performance on new patients.
+
+\textbf{Comparison with a lower-ARI solution.} I compare the selected mixture with k-means on the original features, also with $K=2$. I label the group with larger typical tumour size as cluster 1 in both solutions.
+\begin{center}
+\begin{tabular}{lrr@{\qquad}lrr}
+\toprule
+VII mixture & Benign & Malignant & Raw k-means & Benign & Malignant\\
+\midrule
+Cluster 1 &14&190&Cluster 1&2&122\\
+Cluster 2 &343&22&Cluster 2&355&90\\
+\bottomrule
+\end{tabular}
+\end{center}
+The mixture gives groups of 204 and 365 patients. Matching each group to its majority diagnosis gives 36 disagreements, compared with 92 for raw k-means. The mixture's first group has median radius 17.51 and median concave-points value 0.087, compared with 12.21 and 0.024 in the second group. It also has larger typical values for texture, perimeter, area, smoothness, compactness, concavity and symmetry. The median fractal-dimension values are much closer, about 0.062 and 0.061.
+\fig{wdbc_comparison.pdf}{.94}{The selected mixture (left) and raw-feature k-means (right). The upper panels use the same PCA coordinates from the log-transformed, standardised ten features. The lower panels show the same original features. Colours show cluster membership, without diagnosis labels.}
+\textbf{Could I choose the better result from the plots alone?} The first two PCs explain 79.3\% of the variation in the transformed data. The mixture separates a dense region of smaller tumours from a more dispersed group with larger radius and more concave points. Raw k-means mainly cuts off the largest observations, leaving many intermediate ones in the other group. Area has a much larger numerical scale than several other features, so it has a strong influence on this raw-data result.
+
+I find the mixture split more convincing as a summary of several features, but there is a connecting region rather than a clean gap. Using the same log-transformed, standardised distance, the ASWs are 0.337 for the mixture and 0.297 for raw k-means. The plots and ASWs give some support to the mixture, but I could not infer the size of its ARI advantage without the diagnoses. Raw k-means could still be useful for identifying particularly large tumours. A closer match to benign/malignant status is not the only possible useful grouping.
+
+\newpage
+\input{proof.tex}
+\end{document}

@@ -1,0 +1,111 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{titlesec}
+\titleformat{\section}{\large\bfseries}{}{0pt}{}
+\titlespacing*{\section}{0pt}{18pt}{4pt}
+\usepackage{graphicx,booktabs,amsmath,array}
+\usepackage[font=small,labelfont=normalfont]{caption}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4.5pt}
+\linespread{1}
+\setlength{\textfloatsep}{10pt}
+\newcommand{\fig}[3]{\begin{center}\begin{minipage}{\linewidth}\centering\includegraphics[width=#2\linewidth]{#1}\captionof{figure}{#3}\end{minipage}\end{center}}
+\begin{document}
+\begin{center}
+{\Large\bfseries Modern Statistics and Big Data Analysis}\\[12pt]
+Exercises 8\\[10pt]
+Chi Zhang\quad Student ID: 0001236775
+\end{center}
+\vspace{-5pt}
+\section*{1. Latent class clustering of the election data}
+I used the twelve candidate evaluations and turned the missing values into a fifth category ``NA'', as suggested. So every variable has the levels 1 (``extremely well'') to 4 (``not well at all'') and NA. 474 of the 1785 respondents have at least one missing answer, and 33 answered only the questions about Gore or only those about Bush.
+
+For the comparison I computed the simple matching distance on \texttt{electionwithna} with \texttt{daisy}. Since all variables are nominal factors, this is just the proportion of questions with different answers, so it can only take the 13 values $0,\frac1{12},\ldots,1$. For the plots I used classical MDS (\texttt{cmdscale}). The first two dimensions explain only about 15\% of the structure, so the plots show the main direction in the data, but not everything.
+
+\textbf{(a) and (b): latent class models with 3 clusters.} By default \texttt{poLCA} uses only one random start, and the EM algorithm can easily end in a local optimum. I therefore set \texttt{nclass=3}, \texttt{nrep=20} and \texttt{maxiter=5000}. The argument \texttt{na.rm} does not matter here, as there are no NAs left. \texttt{flexmixedruns} already uses 20 random starts by default, and I set \texttt{continuous=0, discrete=12}.
+
+Both functions find practically the same solution. The log-likelihoods are $-25885.25$ (\texttt{poLCA}) and $-25885.77$ (\texttt{flexmixedruns}), and the ARI between the clusterings is 0.99. The model has $2+3\cdot12\cdot4=146$ free parameters. \texttt{poLCA} took about 9 seconds and \texttt{flexmixedruns} about 3, so \texttt{poLCA} has no problem with these data. To describe the clusters I looked at the average answer to the Gore and the Bush questions (1 to 4, without NA) and at VOTE3 and PARTY, which were not used for clustering. PARTY goes from 1 (strong Democrat) to 7 (strong Republican).
+\begin{center}
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+\texttt{poLCA}, $K=3$ & $n$ & NAs per person & Gore items & Bush items & Voted Gore & PARTY\\
+\midrule
+Cluster 1 & 681 & 0.3 & 1.93 & 2.73 & 90\% & 2.3\\
+Cluster 2 & 849 & 0.2 & 2.50 & 2.10 & 16\% & 5.0\\
+Cluster 3 & 255 & 3.7 & 2.41 & 2.62 & 59\% & 3.4\\
+\bottomrule
+\end{tabular}
+\end{center}
+Cluster 1 are people who think well of Gore, cluster 2 are people who prefer Bush, and cluster 3 contains most of the people with many missing answers. In cluster 3 the estimated probability of NA is between 0.16 and 0.47 for each question, compared with at most 0.08 in the other two clusters. These people also have a bit less education. One thing to keep in mind is that the DISHON questions go the other way round: a high value means that the candidate is \emph{not} seen as dishonest. Cluster 1 gives Gore 3.43 there on average.
+
+\textbf{(c) Distance-based clusterings.} I used PAM with $K=3$ for both distances, so that differences come from the distance and not from the method. For the Gower dissimilarity on \texttt{election12} I turned the variables into ordered factors, so that \texttt{daisy} treats them as ordinal and only uses the variables observed for both people. For 1023 pairs there was no such variable, because one person had answered only about Gore and the other only about Bush. \texttt{pam} does not accept missing values, so I replaced these by the mean dissimilarity.
+
+PAM with simple matching gives clusters of 970, 470 and 345 people. The small cluster is clearly pro-Gore (84\% voted Gore), the 470 are pro-Bush (9\%), and the 970 form a broad middle group. With Gower the sizes are 939, 267 and 579, again along a Gore--Bush axis, with 74\% Gore votes in the 579, 22\% in the 267 and 44\% in the large group. Neither of them has a cluster of people with many missing answers, as the NAs are only a small part of each distance. The two PAM solutions are quite different from each other (ARI 0.19) and from the latent class solution (ARI 0.10 to 0.12).
+
+\textbf{(d) Estimating the number of clusters.} With $K=1,\ldots,10$, \texttt{flexmixedruns} chooses $K=8$ by BIC. In this function small BIC is good. The values go down quickly up to $K=6$ and then hardly change: $50858$, $50762$, $50744$ and $50806$ for $K=6$ to 9. Most of the eight clusters are more detailed versions of the three above. There is one cluster with many NAs (176 people, 4.8 NAs on average), a strongly pro-Gore one (265 people, 97\% Gore votes) and a strongly pro-Bush one (117, 1\%). Two more clusters are mildly for one or the other candidate. Of the remaining three, one (209 people) likes both candidates, one (353) gives middle answers to everything, and one (102) is mainly against Bush. So the extra clusters describe how strongly people feel, which is the ordinal information that the model does not know about. The ARI with the $K=3$ solution is 0.25.
+
+\textbf{(e) Adding AGE and EDUC.} I combined the twelve variables of \texttt{electionwithna} with AGE and EDUC, put the two continuous variables first, and replaced their missing values (9 and 6) by the mean. Then I ran \texttt{flexmixedruns} with \texttt{continuous=2, discrete=12} and $K=1,\ldots,10$. Within each cluster AGE and EDUC are Gaussian and independent of each other and of the categorical variables. BIC chooses $K=7$, but $K=8$ is almost as good (72758 against 72764). The clustering is similar to (d) (ARI 0.72), as the twelve categorical variables still dominate. Age and education do change the clusters a little. For example, the strongly pro-Gore cluster (246 people) is older (mean age 53.4) and less educated (EDUC 3.9) than a second, milder pro-Gore cluster (247 people, age 45.0, EDUC 4.8). The NA cluster again has the lowest education.
+\fig{fig_mds.png}{.9}{MDS of the simple matching distances, coloured by the six clusterings. Colours follow the \texttt{poLCA} clusters where possible.}
+\textbf{Comparison.} In the MDS plots the first dimension mainly separates Gore supporters (right) from Bush supporters (left). There are no visible gaps, so none of the clusterings finds well separated groups, and the average silhouette widths with the simple matching distance are low for all of them (between 0.10 and 0.13). The NA cluster of the latent class models lies in the middle and is hidden by the others, as two dimensions cannot show what these people have in common. PAM is based on the same distance, but its silhouette width is not higher than that of the latent class solution (0.12 against 0.13).
+
+For three clusters I find the latent class solution the most convincing. Two different programs give the same result, and the three groups are easy to interpret, including the group with many missing answers. PAM only cuts the Gore--Bush axis into pieces. With Gower the cuts at least respect the order of the answers, but the big middle group does not tell much. With BIC the latent class model needs eight clusters, and I think the ordinal structure is part of the reason. For the model, and also for simple matching, ``extremely well'' and ``quite well'' are as different as ``extremely well'' and ``not well at all''. So extra clusters are needed for different strengths of opinion. I think this is a real problem here, because the answers are clearly ordered and strongly related. Whether eight groups make sense depends on whether one wants to separate weak and strong supporters.
+
+\section*{2. Heatmap}
+I made heatmaps for the \texttt{poLCA} solution with $K=3$ and, for comparison, for the \texttt{flexmixedruns} solution with $K=8$. As on the slides, rows are people ordered by cluster (colour bar on the left), and columns are ordered by a clustering of the variables. As distance between two variables I used $1-|\tau|$, where $\tau$ is Kendall's rank correlation, and then average linkage. Within each cluster I ordered the rows by the number of NAs and by the difference between the Gore and the Bush answers. The R function \texttt{heatmap} puts the first row at the bottom. Since the categories are ordered, I used a gradient from dark blue (1, ``extremely well'') over light blue and light red to dark red (4, ``not well at all''), and black for NA. This is done with \texttt{col} and \texttt{breaks=0.5:5.5} in \texttt{heatmap}, as in the hotel bookings document.
+\begin{center}
+\begin{minipage}{.44\linewidth}\centering\includegraphics[width=\linewidth]{fig_heat_polca.png}\end{minipage}\hfill
+\begin{minipage}{.44\linewidth}\centering\includegraphics[width=\linewidth]{fig_heat_flex8.png}\end{minipage}
+\captionof{figure}{Heatmaps of the election data with clusters from \texttt{poLCA}, $K=3$ (left), and \texttt{flexmixedruns}, $K=8$ (right). Dark blue to dark red: answers 1 to 4; black: NA.}
+\end{center}
+The variable clustering splits the questions into a Gore and a Bush group. Within each group, KNOW and INTEL go together, and so do MORAL, CARES and LEAD, so people seem to judge competence and character separately. DISHON joins last, as it is the reversed question.
+
+In the left plot the three clusters are easy to see. The pro-Gore cluster (blue bar at the bottom) is blue in the Gore columns, except DISHONG, which is red because of the reversed scale, and mostly red in the Bush columns. The pro-Bush cluster (orange) shows the opposite pattern. The NA cluster (green, at the top) has many black cells, and it is the only place where they appear in larger numbers.
+
+I find the clusters convincing as a rough summary of opinions, but not as groups that are really different from each other. There are smooth transitions in the plot, and within the clusters there is clear evidence against local independence. In the pro-Gore cluster, for example, some rows are dark blue for all Gore questions and others are light blue for all of them, so the answers still go together within the cluster. To measure this, I computed Kendall's $\tau$ between the questions about the same candidate (without DISHON) within each cluster. The averages are between 0.29 and 0.41 for the three \texttt{poLCA} clusters. This is not much lower than 0.46 in the whole data set, while under local independence it should be around 0. The missing answers are not independent either: in the NA cluster, two questions are missing together 1.4 times as often as expected under independence.
+
+For $K=8$ the stripes inside the clusters are much weaker, and the average $\tau$ within the clusters is between 0.04 and 0.32. The highest values are in the NA cluster and in the small anti-Bush cluster. So the extra clusters are mostly what the model needs to describe the dependence between the questions. Local independence fits better then, but the groups differ mainly in how strongly people feel. I would therefore see $K=8$ more as a description of the data than as eight different types of voters.
+
+\section*{3. Numbers of free parameters}
+There are five binary variables, three with three categories and two with five categories.
+
+(a) The general model has one probability for each possible combination of values. There are $2^5\cdot3^3\cdot5^2=32\cdot27\cdot25=21600$ combinations, and the probabilities have to sum to 1, so the model has $21600-1=21599$ free parameters.
+
+(b) In a latent class model with $K=4$ components, each component has $m_j-1$ free probabilities for variable $j$, and there are $K-1$ free mixture proportions. Since $\sum_j(m_j-1)=5\cdot1+3\cdot2+2\cdot4=19$, the number of free parameters is $3+4\cdot19=79$.
+
+\section*{4. A B-spline of order 3}
+Order $d=3$ means that $B$ is a quadratic polynomial between neighbouring knots, and that $B$ and its first derivative are continuous everywhere. This also holds at 1 and 4, where $B$ meets the zero function.
+
+On $[1,2]$ the conditions $B(1)=0$ and $B'(1)=0$ give $B(x)=a(x-1)^2$. In the same way $B(x)=c(4-x)^2$ on $[3,4]$. On $[2,3]$ I write $B(x)=\alpha+\beta(x-2)+\gamma(x-2)^2$. Continuity of $B$ and $B'$ at 2 gives $\alpha=a$ and $\beta=2a$, and continuity at 3 gives $a+2a+\gamma=c$ and $2a+2\gamma=-2c$. The first of these gives $\gamma=c-3a$. Putting this into the second gives $2a+2c-6a=-2c$, so $c=a$ and $\gamma=-2a$. The middle piece is therefore
+\[
+B(x)=a\bigl(1+2(x-2)-2(x-2)^2\bigr)=a\Bigl(\tfrac32-2(x-2.5)^2\Bigr),
+\]
+with its maximum $\frac32a$ at $x=2.5$. The outer pieces are at most $a$, so $\max_xB(x)=1$ gives $a=\frac23$. Altogether
+\begin{center}
+\begin{minipage}{.44\linewidth}
+\[
+B(x)=\begin{cases}
+\frac23(x-1)^2, & 1\le x\le2,\\[2pt]
+1-\frac43(x-2.5)^2, & 2\le x\le3,\\[2pt]
+\frac23(4-x)^2, & 3\le x\le4,\\[2pt]
+0 & \text{otherwise,}
+\end{cases}
+\]
+\end{minipage}\hfill
+\begin{minipage}{.54\linewidth}\centering
+\includegraphics[width=\linewidth]{fig_bspline.pdf}\\[-2pt]{\small The B-spline $B$; dotted lines are the knots.}
+\end{minipage}
+\end{center}
+This is positive on $(1,4)$. As a check, at $x=2$ both neighbouring pieces have value $\frac23$ and derivative $\frac43$. In R, \texttt{splineDesign(knots=1:4, ord=3)} gives the same function multiplied by $\frac34$.
+
+\section*{5. Residuals of the COVID curves}
+I followed the code on the slides: \texttt{Data2fd} with a B-spline basis with $p=100$, and \texttt{pca.fd} with five harmonics. The PC approximation of a country is the mean function plus its five PC scores times the harmonics. The residuals are the data minus the fitted function, evaluated at days 1 to 555 with \texttt{eval.fd}. The RMS residuals of the PC approximation (0.34 for Italy, 0.0726 for Haiti and 0.67 for the USA) are the same as on the slides.
+\fig{fig_resid.png}{.9}{Residuals for Italy, Haiti and the USA. Top: B-spline fit with $p=100$. Bottom: approximation by the mean and five principal components. Note the different scales.}
+\textbf{B-splines with $p=100$.} The residuals are small compared with the data. For Italy the RMS residual is 0.023, while the highest weekly number is about 4.1 cases per 1000. Still, they do not look like independent errors with constant variance. Their size depends on the level of the curve: they are close to 0 when there are few cases and much larger during the waves. For Italy this is around days 200--400 (October 2020 to spring 2021), and for the USA around days 230--290 and at the end. The correlation between the absolute residual and the fitted value is about 0.5 for all three countries. For Italy neighbouring residuals are correlated (lag-1 autocorrelation 0.55), and for all three countries residuals one week apart are negatively correlated ($-0.25$ to $-0.43$). I think this comes from the data being sums over one week, which are not reported regularly. Haiti has the noisiest curve relative to its level, and there are some single large residuals, for example for the USA around day 531, which may be reporting corrections. So a model with additive, independent errors of constant variance does not fit well. A transformation such as the square root, or a variance that grows with the level, would probably be better.
+
+\textbf{Five principal components.} Here the residuals are much larger (RMS 0.34, 0.073 and 0.67) and not random at all. They form smooth waves, and neighbouring residuals have a correlation of 0.99. Five components describe the general course of the pandemic over all countries, but not the timing and size of the waves in one particular country. For Italy the peak in November 2020 (day 232) is underestimated by more than 1, and for the USA the winter wave around day 283 is fitted badly. Haiti is the worst case. Its numbers are very low, and the approximation is negative on 141 days, which is impossible for case numbers. Its residuals are about as large as the data themselves. So the errors are not centred at zero over time, they are strongly dependent, and the fit does not even respect that the values cannot be negative. The approximation is useful for describing the main differences between countries, but not as a model for the curve of a single country, especially a small one like Haiti.
+
+\end{document}

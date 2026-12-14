@@ -1,0 +1,166 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{titlesec}
+\titleformat{\section}{\large\bfseries}{}{0pt}{}
+\titlespacing*{\section}{0pt}{18pt}{4pt}
+\usepackage{graphicx,booktabs,amsmath,array}
+\usepackage[font=small,labelfont=normalfont]{caption}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4.5pt}
+\linespread{1}
+\setlength{\textfloatsep}{10pt}
+\newcommand{\fig}[3]{\begin{center}\begin{minipage}{\linewidth}\centering\includegraphics[width=#2\linewidth]{#1}\captionof{figure}{#3}\end{minipage}\end{center}}
+\begin{document}
+\begin{center}
+{\Large\bfseries Modern Statistics and Big Data Analysis}\\[12pt]
+Exercises 9\\[10pt]
+Chi Zhang\quad Student ID: 0001236775
+\end{center}
+\vspace{-5pt}
+\section*{1. Functional clustering of the phoneme data}
+I worked with \texttt{phonemes256}, the 256 frequency values, and only looked at the phoneme labels at the very end. Each observation is a log periodogram over the frequencies 1 to 256, so the frequency plays the role of the time axis.
+
+\textbf{B-spline basis.} The curves are quite noisy: neighbouring values differ by about one unit on average, and sometimes by much more. So I did not want the splines to go through every point. I tried B-spline bases of order 4 with $p=10,\ldots,150$ basis functions (\texttt{create.bspline.basis} and \texttt{Data2fd}) and looked at the residuals of all 1000 curves.
+\begin{center}
+\small
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+$p$ & 10 & 15 & 20 & 30 & 40 & 50 & 60 & 100 & 150\\
+\midrule
+RMS residual & 1.61 & 1.45 & 1.38 & 1.31 & 1.26 & 1.23 & 1.20 & 1.06 & 0.72\\
+Lag-1 autocorrelation of residuals & 0.34 & 0.22 & 0.14 & 0.04 & $-0.02$ & $-0.07$ & $-0.11$ & $-0.29$ & $-0.65$\\
+\bottomrule
+\end{tabular}
+\end{center}
+With few basis functions the residuals of neighbouring frequencies are positively correlated, so the splines miss some of the structure. At $p=40$ the residuals are almost uncorrelated, and the RMS residual (1.26) is close to the noise level of about 1.29 that I estimated from the differences between neighbouring values. With even more basis functions the residuals become negatively correlated, which means that the splines start to follow the noise. So I chose $p=40$.
+\fig{fig_fit.png}{.95}{The first two observations with the fitted splines for $p=40$ (solid) and, for comparison, $p=15$ (dashed).}
+For the two example observations the RMS residuals are 1.17 and 1.22. The spline with $p=40$ follows the main peaks, for example those of observation 2 at about frequency 15 and 70, but not the scatter of single points. With $p=15$ the curves are clearly too smooth: for example, the two peaks of observation 2 at about 70 and 87 merge into one, and the smaller peaks between 110 and 190 disappear. Near the borders the fit is a bit less reliable because there are fewer points.
+
+\textbf{Functional PCA.} I ran \texttt{pca.fd} on the representation with $p=40$. The first five components explain 59.9\%, 21.1\%, 6.1\%, 2.2\% and 1.5\% of the variance. The first three together explain 87.2\%, and after that the values hardly go down, so I used three components for the plots and for the alternative clustering.
+\fig{fig_pca.png}{.98}{Mean curve plus and minus two standard deviations of the first three principal components.}
+PC 1 moves the whole curve up or down, so it describes the overall strength of the signal. PC 2 compares the low frequencies (below about 115) with the high ones. PC 3 compares the frequencies between about 15 and 50 with those between 50 and 140, where the mean curve has two smaller peaks.
+
+\textbf{funFEM.} Following the slides, I tried all twelve funFEM models with $K=2,\ldots,10$, each with three random starts, and kept the best BIC (here large is good). This took about 8 minutes. Many fits failed with the message ``one cluster is almost empty''. In my runs, no model with $\beta_k$ varying between clusters could be fitted for $K\ge6$. The models with a common $\beta$ gave absurd BIC values between about $-6\cdot10^7$ and $-10^8$ from $K=4$ on, which I think are numerical problems, so I ignored them. Among the remaining fits, DkBk with $K=4$ had the best BIC ($-93773$), with the default model AkjBk at $K=4$ just behind ($-93783$). As the difference is only 10 and AkjBk has fewer parameters (145 against 157), I used AkjBk with $K=4$. With $K=5$ the BIC of AkjBk is clearly worse ($-98110$).
+\fig{fig_fembic.pdf}{.62}{Best BIC for the six funFEM models with $\beta_k$ varying between clusters. Missing points could not be fitted.}
+The assignments are very clear-cut: only 0.5\% of the observations have a largest posterior probability below 0.9. In the PC plots in Figure 4 the four groups are fairly well separated when the first three components are used together; only the two clusters in the middle of the PC 1--PC 2 plot touch each other. The average silhouette width on the three PC scores is 0.47. One cluster has low values at all frequencies, one is high and flat at the high frequencies, and the other two differ in the low and middle frequencies.
+
+\textbf{Comparison with the true phonemes.}
+\begin{center}
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+funFEM cluster & aa & ao & dcl & iy & sh\\
+\midrule
+1 & 0 & 0 & 152 & 0 & 0\\
+2 & 0 & 0 & 9 & 253 & 6\\
+3 & 0 & 0 & 0 & 5 & 189\\
+4 & 160 & 226 & 0 & 0 & 0\\
+\bottomrule
+\end{tabular}
+\end{center}
+This is a very good result. dcl, iy and sh are found almost perfectly; only 20 of these 614 observations are in the wrong cluster. The only problem is that aa and ao are in the same cluster, which gives an ARI of 0.76. This is not really surprising, because both are back vowels and their mean curves are very similar (Figure 5). So the clusters can be read as dcl, the weak signal at the start of ``dark''; sh, with much more energy at the high frequencies than the others; iy, with the two peaks at about 65 and 110; and the two vowels aa and ao, with a strong peak at the low frequencies. If I force $K=5$, funFEM splits the vowel cluster, but not into aa and ao: one part has 43 aa and 147 ao, the other 117 aa and 79 ao together with 30 iy (ARI 0.67).
+\fig{fig_clust.png}{.98}{Scores on the first three PCs, coloured by funFEM, by the Gaussian mixture on the PC scores, and by the true phonemes. Cluster colours are matched to the phonemes where possible.}
+\begin{center}
+\begin{minipage}{\linewidth}\centering\includegraphics[width=.8\linewidth]{fig_means.png}
+\captionof{figure}{Mean curves of the funFEM clusters (left) and of the true phonemes (right), computed from the raw data.}\label{fig:means}
+\end{minipage}
+\end{center}
+
+\textbf{Alternative clustering.} As an alternative I fitted Gaussian mixtures with \texttt{Mclust} to the scores of the first three principal components, with $G=1,\ldots,10$ and all covariance models. BIC chooses VEV with 7 clusters, and the ARI with the phonemes is 0.71.
+\begin{center}
+\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+Mclust cluster & 1 & 2 & 3 & 4 & 5 & 6 & 7\\
+\midrule
+aa & 0 & 0 & 0 & 0 & 10 & 57 & 93\\
+ao & 0 & 0 & 0 & 0 & 55 & 120 & 51\\
+dcl & 0 & 3 & 53 & 105 & 0 & 0 & 0\\
+iy & 5 & 253 & 0 & 0 & 0 & 0 & 0\\
+sh & 193 & 2 & 0 & 0 & 0 & 0 & 0\\
+\bottomrule
+\end{tabular}
+\end{center}
+sh and iy are found well again, but dcl is split into two clusters, and there is no second dcl phoneme that this could correspond to. aa and ao are spread over three clusters, and none of them is clearly aa or ao: within these two vowels the ARI is only 0.08. The Gaussian mixture is also much less certain: 36.5\% of the observations have an uncertainty above 0.1, against 0.5\% for funFEM. Using more components does not help. With five components BIC chooses four clusters (ARI 0.73), and with ten components eight clusters (ARI 0.71). If I fix $G=5$ on three components the ARI is 0.76, about the same as for funFEM, and $k$-means with five clusters on five components gives 0.68.
+
+So the alternative is not better than funFEM. funFEM uses the whole curve and looks for the subspace in which the clusters are separated best. The mixture on three PC scores only uses the directions with the largest variance, and these do not separate aa from ao either. BIC on the PC scores also adds clusters that describe the shape of a group (like the two dcl clusters) rather than different phonemes. My impression is that aa and ao are simply too similar in these data to be found without the labels.
+
+\section*{2. True or false?}
+\textbf{(a) FALSE.} If the only aim were to approximate the observed data as well as possible, $p$ would have to be as large as possible, because a larger basis can follow the data more closely, and with $p$ close to the number of observation points the splines just interpolate the data. They would then also follow the measurement noise, while $\hat X_i$ should represent the underlying smooth function. So $p$ has to balance the fit against the noise (or a roughness penalty can be used). In the phoneme data, $p=150$ fits much better than $p=40$, but its residuals show that it follows the noise.
+
+\textbf{(b) TRUE.} The functional principal components are the eigenfunctions of the covariance operator, ordered by decreasing eigenvalues, and each eigenvalue is the variance explained by its component. The first component maximises the explained variance. The second maximises it among the functions orthogonal to the first, so it cannot explain more. Two components explain the same amount only if their eigenvalues are equal.
+
+\textbf{(c) FALSE.} The formula counts the parameters for $\pi_k$, $\mu_k$, $\Sigma_k$ and $\beta_k$ correctly. With $D=K-1$, as in funFEM, $KD+K=K^2$, which is also what the funFEM code uses. But the orientation matrix $U$ of the discriminative subspace is estimated as well. It is a $p\times D$ matrix with orthonormal columns, so it has $D(p-\frac{D+1}2)=(K-1)(p-\frac K2)$ free parameters, and these are missing in the formula. For my phoneme fit with $K=4$ and $p=40$ the correct count is $3+12+3\cdot38+16=145$, the number reported by funFEM.
+
+\section*{3. Influence function and breakdown point of the variance}
+\textbf{(a)} Let $P_\epsilon=(1-\epsilon)P+\epsilon\delta_x$ with $P=\mathcal N(0,1)$. Then $E_{P_\epsilon}(X)=\epsilon x$ and $E_{P_\epsilon}(X^2)=(1-\epsilon)\cdot1+\epsilon x^2$, so
+\[
+S(P_\epsilon)=E_{P_\epsilon}(X^2)-\bigl(E_{P_\epsilon}(X)\bigr)^2=1-\epsilon+\epsilon x^2-\epsilon^2x^2 .
+\]
+With $S(P)=1$ this gives
+\[
+\mathrm{IF}(x;P,S)=\lim_{\epsilon\searrow0}\frac{-\epsilon+\epsilon x^2-\epsilon^2x^2}{\epsilon}=x^2-1 .
+\]
+The influence function is unbounded and even grows quadratically, so a single point far away has a stronger influence on the variance than on the mean, whose influence function is only $x$. So $S_n$ is not robust at all. Points with $|x|<1$ make the variance smaller and points with $|x|>1$ make it larger.
+
+\textbf{(b)} Replace one observation, say $y_n$, by $w$. The new mean is $\bar y_w=\bar y+\frac{w-y_n}n$, so
+\[
+S_n(y_1,\ldots,y_{n-1},w)\ge\frac1n(w-\bar y_w)^2=\frac1n\Bigl(\frac{n-1}nw-\bar y+\frac{y_n}n\Bigr)^2\longrightarrow\infty\quad(w\to\infty).
+\]
+So replacing a single observation is already enough to make $S_n$ arbitrarily large, and of course the same holds for any $m\ge1$. Only $m=0$ changes nothing. Hence $B(S_n,y)=0$ for every sample, as for the mean.
+
+\textbf{(c)} Let $M_w$ be the median and $\mathrm{MAD}(w)=1.4826\,\mathrm{Med}(|w_1-M_w|,\ldots,|w_n-M_w|)$, and let $R=\max y-\min y$. Suppose $m$ observations are replaced, where $m$ is small enough that the median does not break down, i.e.\ $m<\frac n2$. As on the slides, more than half of the original observations remain, and $M_w\in[\min y,\max y]$. For each remaining original $y_i$ we then have $|y_i-M_w|\le R$. So more than half of the absolute deviations are at most $R$, and their median is at most $R$ too (for even $n$ both middle values are). This gives $\mathrm{MAD}(w)\le1.4826R$ for every $w\in W_m(y)$, so
+\[
+\sup_{w\in W_m(y)}|\mathrm{MAD}(y)-\mathrm{MAD}(w)|\le\mathrm{MAD}(y)+1.4826R<\infty .
+\]
+So the MAD does not break down for any $m$ for which the median does not break down, and $B(\mathrm{MAD},y)\ge B(\mathrm{Med},y)$.
+
+\section*{4. Robust regression for the aircraft data}
+The data contain 23 aircraft. Y is the cost, X1 the aspect ratio, X2 the lift-to-drag ratio, X3 the weight and X4 the thrust. I regressed Y on all four variables with least squares (\texttt{lm}) and with the MM-estimator (\texttt{lmrob}).
+\begin{center}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+ & LS estimate & $p$-value & MM estimate & $p$-value\\
+\midrule
+Intercept & $-3.79$ & 0.71 & 6.14 & 0.47\\
+X1 & $-3.85$ & 0.04 & $-3.23$ & 0.002\\
+X2 & 2.49 & 0.05 & 1.67 & 0.03\\
+X3 & 0.00350 & $<0.001$ & 0.00192 & 0.03\\
+X4 & $-0.00195$ & 0.001 & $-0.00093$ & 0.08\\
+\bottomrule
+\end{tabular}
+\end{center}
+The two fits are quite different. In LS, weight and thrust are the most important variables, X1 is just significant ($p=0.04$) and X2 is borderline ($p=0.05$). The MM-estimator nearly halves the coefficients of X3 and X4, X4 is no longer significant, and X1 becomes the clearest variable. The reason is aircraft 22, which is by far the heaviest (46172) and most expensive one (107.1). It gets robustness weight 0 in the MM fit, where its standardised residual is 7.6. With Cook's distance 2.8 it pulls the LS fit towards itself, so its standardised LS residual (3.2) is much smaller. Without aircraft 22, LS gives coefficients close to the MM ones. So, on this scale, X1 and X3 are significant in both fits, X2 is borderline, and the effect of thrust (X4) is only significant in LS and depends on aircraft 22.
+
+To find the leverage points, I computed robust distances of the x-values with the MCD (\texttt{covMcd}) and compared them with the cut-off $\sqrt{\chi^2_{4;0.975}}=3.34$. The left panel of Figure 6 plots them against the standardised MM residuals.
+\begin{center}
+\begin{minipage}{\linewidth}\centering\includegraphics[width=.9\linewidth]{fig_air.pdf}
+\captionof{figure}{Robust distances of the explanatory variables against standardised MM residuals, for the original model (left) and the log model (right).}\label{fig:air}
+\end{minipage}
+\end{center}
+Aircraft 22 is a bad leverage point (robust distance 6.6, residual 7.6). Aircraft 16 is a leverage point and a moderate regression outlier (distance 4.1, residual 2.4, weight 0.53); it is the second most expensive aircraft and lies at the border. Aircraft 14, 17, 19, 20 and 21 are good leverage points. Aircraft 14 is extreme in the x-space (distance 17.0, hat value 0.88) because of its lift-to-drag ratio of 9.7, while all the others are at most 4.3, but its residual is small. With the classical Mahalanobis distance only 14 and 22 would be above the cut-off; the other leverage points are masked by these two.
+
+\textbf{A better model?} I do not think that either of these regressions is a good model. The cost is very skewed (median 13.6, maximum 107.1), weight and thrust are right-skewed as well, and they are strongly correlated (0.91), which makes the negative coefficient of X4 hard to interpret on its own. For costs a multiplicative model seems more natural, so I took logs of Y, X3 and X4.
+\begin{center}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+$\log$ Y on & LS estimate & $p$-value & MM estimate & $p$-value\\
+\midrule
+Intercept & $-5.85$ & 0.008 & $-2.42$ & 0.12\\
+X1 & $-0.336$ & $<0.001$ & $-0.434$ & $<0.001$\\
+X2 & 0.164 & 0.002 & 0.378 & $<0.001$\\
+$\log$ X3 & 1.87 & $<0.001$ & 1.65 & $<0.001$\\
+$\log$ X4 & $-0.93$ & 0.005 & $-1.09$ & $<0.001$\\
+\bottomrule
+\end{tabular}
+\end{center}
+On the log scale aircraft 22 fits well (standardised MM residual $-0.4$, weight 0.99), so it was an outlier mainly because of the scale. Instead, aircraft 14 is now a bad leverage point, with robust distance 14.2, MM residual $-7.6$ and Cook's distance 4.2 in LS. Its lift-to-drag ratio of 9.7 is more than twice as large as for any other aircraft, so I suspect a data error or a very special plane. Aircraft 3 is a regression outlier with an ordinary x-value (residual 4.2, weight 0.05); it is more expensive than the model predicts. Aircraft 20 is a good leverage point, and so is aircraft 6, which is just above the cut-off (3.343 against 3.338). LS without aircraft 14 gives coefficients close to the MM ones ($-0.36$, 0.33, 1.60 and $-0.95$).
+
+In this model all four variables have a clear influence. The robust $R^2$ is 0.96, against 0.80 for the MM fit on the original scale; these are not directly comparable because the response is different. On the original cost scale, however, the median relative prediction error is 11\% for the log model and 28\% for the original MM fit, which even predicts a slightly negative cost ($-0.1$) for aircraft 2. Leaving out $\log$ X4 makes the LS fit clearly worse (AIC 24.4 against 15.9). Roughly, the cost grows like $\text{weight}^{1.65}/\text{thrust}^{1.09}$, and it goes down with the aspect ratio and up with the lift-to-drag ratio. Since weight and thrust are so strongly correlated, I would not interpret their two coefficients separately; together they describe the size of the plane and something like its thrust-to-weight ratio. I would use the MM fit of the log model, or check aircraft 14 and, if it is an error, remove it and use LS. With only 23 aircraft all of this is of course quite uncertain.
+
+\end{document}

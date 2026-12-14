@@ -1,0 +1,16 @@
+library(mclust);library(cluster);load('output/analysis.RData')
+cols<-c('#2878A0','#D45D35','#47976F','#9562A6','#CA9D2A')
+w<-cutree(gward,4); pcg<-prcomp(z); pctg<-100*pcg$sdev^2/sum(pcg$sdev^2)
+plotpc<-function(pc,cl,title,pct){plot(pc[,1:2],col=cols[cl],pch=19,cex=.7,main=title,xlab=sprintf('PC1 (%.1f%%)',pct[1]),ylab=sprintf('PC2 (%.1f%%)',pct[2]));legend('topright',legend=paste('Cluster',sort(unique(cl))),col=cols[sort(unique(cl))],pch=19,bty='n',cex=.75)}
+pdf('output/glass_comparison.pdf',width=10,height=3.7);par(mfrow=c(1,2),mar=c(4,4,2,1),mgp=c(2.4,.7,0));plotpc(pcg$x,w,'Ward, K = 4',pctg);plotpc(pcg$x,gmix$classification,'Gaussian mixture, VEV, K = 5',pctg);dev.off()
+pdf('output/glass_profiles.pdf',width=10,height=3.7);par(mfrow=c(1,2),mar=c(4,4,2,1),mgp=c(2.4,.7,0));plot(glass$Mg,glass$Ca,col=cols[w],pch=19,xlab='Mg (weight %)',ylab='Ca (weight %)',main='Magnesium and calcium');legend('topright',paste('Cluster',1:4),col=cols[1:4],pch=19,bty='n',cex=.8);plot(glass$Ba,glass$K,col=cols[w],pch=19,xlab='Ba (weight %)',ylab='K (weight %)',main='Barium and potassium');legend('topright',paste('Cluster',1:4),col=cols[1:4],pch=19,bty='n',cex=.8);dev.off()
+best<-fits[[results$id[1]]];bad<-3L-fits[['k-means|raw|2']];xx<-forms[['sqrt_standardised']];pc<-prcomp(xx);pct<-100*pc$sdev^2/sum(pc$sdev^2)
+pdf('output/wdbc_comparison.pdf',width=10,height=7);par(mfrow=c(2,2),mar=c(4,4,2,1),mgp=c(2.4,.7,0));plotpc(pc$x,best,'Square root + standardisation',pct);plotpc(pc$x,bad,'Raw features',pct);plot(x[,1],x[,8],col=cols[best],pch=19,cex=.6,xlab='Mean radius',ylab='Mean concave points',main='Best clustering: original features');plot(x[,1],x[,8],col=cols[bad],pch=19,cex=.6,xlab='Mean radius',ylab='Mean concave points',main='Lower-ARI clustering: original features');dev.off()
+cat('N fits',nrow(results),'\n');print(table(best,y));print(table(bad,y));cat('PCT',pct[1:2],pctg[1:2],'\n');cat('Sil common best bad',mean(silhouette(best,dist(xx))[,3]),mean(silhouette(bad,dist(xx))[,3]),'\n');
+ids<-c(results$id[1],'PAM|power0.25_standardised|2','PAM|sqrt_standardised|2','GMM-EII|sqrt_standardised|2','GMM-EVI|sqrt_standardised|2','PAM|standardised|2','k-means|standardised|2','ward.D2|sqrt_standardised|2','k-means|raw|2','GMM-VVV|standardised|2')
+print(results[match(ids,results$id),]);cat('best K>2\n');print(head(results[results$K>2,],1));print(aggregate(x,list(cluster=best),median));cat('glass medians\n');print(aggregate(glass,list(cluster=w),median));cat('BIC missing',sum(is.na(gmix$BIC)),'\n');cat('pca',pctg[1:2],'\n');cat('GMM proportions',gmix$parameters$pro,'\n');cat('GMM conditional eigenvalue range\n');print(range(sapply(1:gmix$G,function(i)eigen(gmix$parameters$variance$sigma[,,i],symmetric=T)$values)))
+# Repeat the selected optimisation with independent seeds, without selecting by ARI.
+repeatcheck<-sapply(1:10,function(s){set.seed(s);f<-kmeans(xx,2,nstart=100,iter.max=100);c(ARI=adjustedRandIndex(f$cluster,y),within=f$tot.withinss)})
+print(repeatcheck)
+write.csv(data.frame(row=1:214,Ward4=w,GMM5=gmix$classification,PAM2=gpam[[1]]$clustering),'output/glass_assignments.csv',row.names=F)
+write.csv(data.frame(ID=wdbc[,1],diagnosis=y,best=best,raw_kmeans=bad),'output/wdbc_assignments.csv',row.names=F)

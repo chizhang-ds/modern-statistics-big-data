@@ -1,0 +1,134 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,graphicx,booktabs,listings,xcolor,microtype}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\newcommand{\head}[1]{\vspace{8pt}{\large\bfseries #1}\par\vspace{3pt}}
+\lstset{language=R,basicstyle=\ttfamily\footnotesize,breaklines=true,columns=fullflexible,keepspaces=true,showstringspaces=false,commentstyle=\color{black!65},aboveskip=5pt,belowskip=5pt}
+\begin{document}
+\begin{center}
+{\Large\bfseries Modern Statistics and Big Data Analysis}\par\vspace{7pt}
+Exercises 5\par\vspace{5pt}
+Chi Zhang\quad Student ID: 0001236775
+\end{center}
+\head{1. Clustering Darwin's finches}
+I used \texttt{finches.dat}, with 549 birds and eight morphological measurements. I kept the 462 complete cases and excluded 87 birds (15.8\%). I used complete cases rather than imputing the missing measurements. Since this removes a noticeable part of the data, the result may not represent all 549 birds equally well.
+
+I standardised each variable by subtracting its mean and dividing by its sample standard deviation, then used Euclidean distance. Although all measurements are in millimetres, their variation is different. Standardisation prevents body and wing length from dominating simply because of their larger scales. Correlated measurements can still give extra weight to some features. I kept size information rather than dividing each measurement by body length, since size may help distinguish species.
+
+\textbf{PAM and the number of clusters.} I ran PAM for $K=2,\ldots,20$ and compared the average silhouette widths (ASWs). PAM uses actual observations as cluster centres, called medoids. For the silhouette, each bird's average distance to its own cluster is compared with its average distance to the nearest other cluster. A value close to 1 means that the bird fits its cluster well; a negative value suggests that it is closer to another group on average.
+
+I chose $K=2$ for PAM because it gave the highest ASW, 0.455. The two clusters contain 229 and 233 birds. However, $K=7$ also gives a fairly similar ASW of 0.436, so I would not rule out a more detailed grouping. For $K=8,\ldots,20$, the ASWs are all below 0.30. This comparison starts at $K=2$, since ASW is not defined for one cluster.
+\begin{center}
+\includegraphics[width=\linewidth]{finch_selection.pdf}\par
+\small Figure 1: ASW over the searched values of $K$, and the selected PAM silhouette plot. The labels on the right panel give cluster number and size.
+\end{center}
+The two clusters look quite different in the silhouette plot. Cluster 2 has mean width 0.647 and no negative widths. Cluster 1 has mean width 0.261, and all 31 negative widths (6.7\% of the birds) occur there. These birds are closer on average to the other cluster, even though PAM assigns them by medoid distance. So PAM seems to find one fairly clear group, but the remaining birds do not fit together as well.
+
+\newpage
+\head{1. Visualisation and an alternative clustering (continued)}
+\begin{center}
+\includegraphics[width=\linewidth]{finch_data.pdf}\par
+\small Figure 2: PAM and Ward clusters in the first two principal components of the standardised data (left), and in two original measurements (right). Clustering uses all eight variables, not the two plotted coordinates. Labels are local to each method.
+\end{center}
+The first two PCs explain 87.9\% of the variance (76.1\% and 11.8\%). All PC1 loadings have the same sign, so the main contrast is overall size. The means in PAM cluster 1 versus cluster 2 are 142.3 versus 117.3 mm for body length, 73.0 versus 62.4 mm for wing length, and 12.6 versus 8.6 mm for beak height. Cluster 2 contains mainly smaller birds. Cluster 1 includes visible subgroups, which explains its poorer silhouette.
+
+For comparison, I used Ward's hierarchical clustering, with \texttt{hclust(dist(z), method="ward.D2")}. This merges clusters by the smallest increase in within-cluster sum of squares. I again compared $K=2,\ldots,20$ by ASW. Ward selects $K=4$, with ASW 0.448 and sizes 218, 204, 20 and 20. The original Euclidean distances are passed to \texttt{ward.D2}; they are not squared beforehand.
+
+Ward separates two small groups that PAM puts in cluster 1. Ward cluster 3 has long wings and relatively modest beak height (means 80.4 and 12.3 mm), whereas cluster 4 has both long wings and very deep beaks (82.1 and 20.6 mm). The two large groups also differ slightly from PAM: 29 birds in PAM cluster 2 join Ward cluster 1. The adjusted Rand index is 0.636.
+
+I prefer Ward with $K=4$ here. Its ASW is only slightly lower than PAM's (0.448 versus 0.455), and it separates two small groups with different wing and beak measurements that PAM puts together. This seems more useful for looking for possible species differences, although it does not prove that the four clusters are four species.
+
+\newpage
+\head{2(a). Pairwise-distance form of the $k$-means criterion}
+Using the definition of the cluster mean, $\sum_{\mathbf x_i\in C_k}\mathbf x_i=n_k\widehat{\mathbf m}_k$. Expanding the squared distances,
+\begin{align*}
+\sum_{\mathbf x_i,\mathbf x_j\in C_k}\|\mathbf x_i-\mathbf x_j\|^2
+&=\sum_{\mathbf x_i,\mathbf x_j\in C_k}
+\left(\|\mathbf x_i\|^2+\|\mathbf x_j\|^2-2\mathbf x_i^\top\mathbf x_j\right)\\
+&=2n_k\sum_{\mathbf x_i\in C_k}\|\mathbf x_i\|^2
+ -2\left\|\sum_{\mathbf x_i\in C_k}\mathbf x_i\right\|^2\\
+&=2n_k\left(\sum_{\mathbf x_i\in C_k}\|\mathbf x_i\|^2
+ -n_k\|\widehat{\mathbf m}_k\|^2\right)\\
+&=2n_k\sum_{\mathbf x_i\in C_k}\|\mathbf x_i-\widehat{\mathbf m}_k\|^2.
+\end{align*}
+Now divide by $2n_k$ and add over all clusters:
+\[
+\sum_{k=1}^K\frac{1}{2n_k}\sum_{\mathbf x_i,\mathbf x_j\in C_k}
+ d_{L_2}^2(\mathbf x_i,\mathbf x_j)
+=\sum_{k=1}^K\sum_{\mathbf x_i\in C_k}\|\mathbf x_i-\widehat{\mathbf m}_k\|^2
+=S(c,\widehat{\mathbf m}_1,\ldots,\widehat{\mathbf m}_K).
+\]
+
+\head{2(b). Monotonicity of Ward's method}
+Let $A=C_{m-1}^k$ and $B=C_m^k$ be the two clusters merged at step $k$. Write $\mathbf a$ and $\mathbf b$ for their means and $\mathbf u$ for the mean of $A\cup B$.
+
+Replacing either cluster mean by the merged mean cannot reduce its sum of squares. Thus
+\begin{align*}
+\sum_{\mathbf x_i\in A}\|\mathbf x_i-\mathbf u\|^2
+&\geq\sum_{\mathbf x_i\in A}\|\mathbf x_i-\mathbf a\|^2,\\
+\sum_{\mathbf x_i\in B}\|\mathbf x_i-\mathbf u\|^2
+&\geq\sum_{\mathbf x_i\in B}\|\mathbf x_i-\mathbf b\|^2.
+\end{align*}
+Only $A$ and $B$ change in this step, so
+\begin{align*}
+S(\mathcal C_{k+1})-S(\mathcal C_k)
+={}&\sum_{\mathbf x_i\in A}\left(\|\mathbf x_i-\mathbf u\|^2-\|\mathbf x_i-\mathbf a\|^2\right)\\
+&+\sum_{\mathbf x_i\in B}\left(\|\mathbf x_i-\mathbf u\|^2-\|\mathbf x_i-\mathbf b\|^2\right)
+\geq0.
+\end{align*}
+Hence $S(\mathcal C_{k+1})\geq S(\mathcal C_k)$.
+
+\newpage
+\head{3(a). What DBSCAN does}
+DBSCAN looks for groups of points with many nearby neighbours. It uses two parameters: a radius $\varepsilon$ and a minimum number of points, MinPts. A point is a core point if there are at least MinPts points within this radius, counting the point itself. The algorithm starts from a core point and adds its neighbours. It keeps expanding whenever it reaches another core point.
+
+A point that is close to a core point but does not have enough neighbours itself is a border point. It joins the cluster, but does not make it grow further. Points that cannot be reached from any core point are marked as noise. If a border point could join two clusters, it is assigned to the one found first. Since the cluster grows through neighbours, it can have a curved or irregular shape.
+
+\head{3(b). Advantages and assessment}
+The authors argue that DBSCAN can find clusters of different shapes, needs little prior information and is efficient for large spatial datasets. Unlike $k$-means or PAM, it does not require us to choose the number of clusters, and it can leave some points as noise. This seems useful when there are isolated observations that do not really belong to any group. Single linkage can also find irregular shapes, but a thin chain of points may join two groups. DBSCAN needs enough neighbours to keep expanding.
+
+I find the examples with curved clusters convincing: these are difficult to describe by one mean or medoid. The running times in the paper also show a clear advantage over CLARANS. Still, this comparison does not show that DBSCAN is faster than every other method. The $O(n\log n)$ average running time relies on efficient neighbourhood searches; it can be worse when the neighbourhoods are large or the index works poorly.
+
+I am less convinced by the claim that only one parameter is needed. The authors fix MinPts to 4 for their two-dimensional examples, but that choice may not work for other data. Choosing $\varepsilon$ can also be difficult if the neighbour-distance plot has no clear bend. Another problem is that one radius may be too small for a sparse group and too large for a dense one. So I think the advantages are useful, but the parameter choices still need care.
+
+\head{3(c). DBSCAN in R: Vowels data}
+I used all 990 observations and the ten variables in \texttt{vowels.dat}; there are no missing values. I kept the original scales and used Euclidean distance without standardising, as suggested as an option in Exercise 2. The standard deviations range from 0.462 to 1.175, so the result would not necessarily be the same after standardisation.
+
+In R, the function is \texttt{dbscan::dbscan(v, eps=..., minPts=...)}. I started with MinPts $=11$, one more than the number of variables, and also tried 5 and 20. MinPts includes the point itself, so I inspected distances to the 10th other neighbour for MinPts $=11$. I tried $\varepsilon=0.6,0.7,\ldots,2.0$ for each of these three MinPts values. Figure 3 shows the neighbour distances and selected solutions.
+
+At $(1.3,11)$ the cluster sizes are 863, 6, 18 and 10, with 93 noise points. A border point shared by core components is assigned only once, so a reported cluster can have fewer than MinPts members. In the PCA plots the large cluster covers most of the centre, while noise is more common towards the outside. The two PCs explain only 56.5\% of the variance, so some separation may be hidden in this two-dimensional view.
+
+
+The results change quite a lot with the parameters. At $\varepsilon=1.1$, MinPts $=11$ leaves 32.6\% as noise and produces nine clusters, while $\varepsilon=1.5$ puts 956 of the 990 observations into one cluster. There are two clusters at 1.5 but only one at 1.4. This can happen because some former noise points gain enough neighbours to form a new cluster when the radius increases.
+
+\newpage
+\head{3(c). Parameter choices and results (continued)}
+The neighbour-distance curve rises gradually, with a steeper tail around 1.5--1.6, rather than a sharp elbow. I chose $(\varepsilon,\mathrm{MinPts})=(1.3,11)$ for a closer look because it leaves 9.4\% as noise while keeping several groups. The curve does not clearly favour this value: using 1.5 or 1.6 instead puts nearly all observations in one group.
+\begin{center}
+\small
+\begin{tabular}{rrrrr}
+\toprule
+MinPts & $\varepsilon$ & Clusters & Noise & Largest cluster\\
+\midrule
+5 & 1.1 & 27 & 22 & 704\\
+11 & 1.1 & 9 & 323 & 529\\
+11 & 1.2 & 6 & 188 & 707\\
+11 & 1.3 & 4 & 93 & 863\\
+11 & 1.4 & 1 & 59 & 931\\
+11 & 1.5 & 2 & 23 & 956\\
+11 & 1.6 & 1 & 10 & 980\\
+20 & 1.3 & 2 & 242 & 727\\
+\bottomrule
+\end{tabular}\par
+Table 1: Selected settings from the 45 fitted DBSCAN solutions. Noise is excluded from the cluster count.
+\end{center}
+\begin{center}
+\includegraphics[width=.76\linewidth]{vowels.pdf}\par
+\small Figure 3: Sorted 10th-neighbour distances and DBSCAN labels in a common PCA projection. Crosses are noise. Each clustering uses all ten variables; colours identify clusters within each panel.
+\end{center}
+Overall, I do not find these clusters very convincing. Smaller radii produce many small groups and noise points, while larger radii join most observations together. I would not interpret the four groups at $(1.3,11)$ as four vowel categories. No vowel or speaker labels are supplied in this file, so that interpretation cannot be checked from these data alone.
+
+\end{document}
